@@ -51,5 +51,8 @@
     "mcp",
     "model-context-protocol"
   ],
-  "author": "WYRE Technology"
+  "author": "WYRE Technology",
+  "overrides": {
+    "tar@^7.0.0": "^7.5.24"
+  }
 }
