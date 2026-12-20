@@ -7,8 +7,7 @@ import { toWebRequest } from './http-request.js';
 import {
   evaluateHttpStartup,
   resolveHttpBindHost,
-  HTTP_S2S_MISSING_ERROR,
-  HTTP_S2S_INSECURE_DEV_WARNING,
+  HTTP_S2S_OFF_WARNING,
 } from './http-startup.js';
 
 function serializeError(error: unknown): Record<string, unknown> {
@@ -25,13 +24,10 @@ async function main(): Promise<void> {
   try {
     if (transport === 'http') {
       const startup = evaluateHttpStartup();
-      if (!startup.allow) {
-        logger.error(HTTP_S2S_MISSING_ERROR);
-        process.exit(1);
-      }
-      if (startup.insecureDev) {
-        // logger.warn is dropped when LOG_LEVEL=error. This line must stay visible.
-        console.error(HTTP_S2S_INSECURE_DEV_WARNING);
+      if (!startup.enforceS2s) {
+        // GDS fork: S2S is conditional (src/http-startup.ts). logger.warn is
+        // dropped when LOG_LEVEL=error. This line must stay visible.
+        console.error(HTTP_S2S_OFF_WARNING);
       }
 
       const host = resolveHttpBindHost();

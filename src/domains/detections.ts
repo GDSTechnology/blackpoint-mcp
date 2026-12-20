@@ -3,7 +3,7 @@ import type {
   AlertGroup,
   AlertGroupListParams,
   AlertGroupStatus,
-} from '@wyre-ai/node-blackpoint';
+} from '@gdstechnology/node-blackpoint';
 import type { DomainHandler, CallToolResult, RequestHandlerExtra } from '../utils/types.js';
 import { getClient } from '../utils/client.js';
 import { formatPagination, pageItems } from '../utils/format-pagination.js';

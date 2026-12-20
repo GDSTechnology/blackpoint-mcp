@@ -1,4 +1,4 @@
-import { DEFAULT_BASE_URL, resolveBaseUrl } from '@wyre-ai/node-blackpoint';
+import { DEFAULT_BASE_URL, resolveBaseUrl } from '@gdstechnology/node-blackpoint';
 
 /**
  * Host the previous SDK defaulted to. It does not resolve; the live API is

@@ -1,4 +1,4 @@
-import { ServiceError } from '@wyre-ai/node-blackpoint';
+import { ServiceError } from '@gdstechnology/node-blackpoint';
 import { logger } from './logger.js';
 
 const LIVE_BASE_URL = 'https://api.blackpointcyber.com/v1';

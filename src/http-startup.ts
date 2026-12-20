@@ -1,33 +1,25 @@
 /**
  * HTTP startup policy for service-to-service auth.
  *
- * An empty CONDUIT_S2S_SECRET used to leave /mcp open: the request handler
- * only checks X-Gateway-S2S when the secret is non-empty. Startup now
- * refuses to listen in that case. MCP_ALLOW_INSECURE_DEV=1 is the only
- * bypass, and it is local-development only.
+ * GDS fork: S2S enforcement is CONDITIONAL on CONDUIT_S2S_SECRET.
+ *  - Secret set: every /mcp request must carry a valid X-Gateway-S2S header
+ *    (src/http.ts), exactly as upstream. This is how kvm1 runs blackpoint,
+ *    because Nexus signs its requests.
+ *  - Secret unset: the server starts WITHOUT S2S and logs one warning, like
+ *    the other GDS MCP images whose callers (n8n, the OpenAI tunnel client)
+ *    cannot sign. Upstream v1.2.1 refused to start here unless
+ *    MCP_ALLOW_INSECURE_DEV=1; that flag is still accepted but no longer needed.
  *
  * These messages are static. Never interpolate the secret into them.
  */
 
-export const HTTP_S2S_MISSING_ERROR =
-  'Refusing to start HTTP server: CONDUIT_S2S_SECRET is empty. Set CONDUIT_S2S_SECRET so /mcp requires a valid X-Gateway-S2S header, or set MCP_ALLOW_INSECURE_DEV=1 for local development only.';
+export const HTTP_S2S_OFF_WARNING =
+  'WARNING: CONDUIT_S2S_SECRET is not set, so S2S enforcement is OFF: the HTTP server is starting WITHOUT service-to-service authentication and /mcp accepts unsigned requests. Keep this port reachable only from trusted callers (bind it to 127.0.0.1 on the host), or set CONDUIT_S2S_SECRET to require signed requests.';
 
-export const HTTP_S2S_INSECURE_DEV_WARNING =
-  'WARNING: CONDUIT_S2S_SECRET is empty. MCP_ALLOW_INSECURE_DEV=1 is set, so the HTTP server is starting WITHOUT service-to-service authentication. Do not use this outside local development.';
-
-export type HttpStartupDecision =
-  | { allow: true; insecureDev: false }
-  | { allow: true; insecureDev: true }
-  | { allow: false };
+export type HttpStartupDecision = { enforceS2s: boolean };
 
 export function evaluateHttpStartup(env: NodeJS.ProcessEnv = process.env): HttpStartupDecision {
-  if (env.CONDUIT_S2S_SECRET) {
-    return { allow: true, insecureDev: false };
-  }
-  if (env.MCP_ALLOW_INSECURE_DEV === '1') {
-    return { allow: true, insecureDev: true };
-  }
-  return { allow: false };
+  return { enforceS2s: Boolean(env.CONDUIT_S2S_SECRET) };
 }
 
 /** Bind address for the HTTP server. Unset or empty stays on loopback. */

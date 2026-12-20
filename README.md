@@ -2,6 +2,21 @@
 
 Model Context Protocol (MCP) server for Blackpoint Cyber CompassOne - Managed Detection and Response (MDR) platform.
 
+> [!NOTE]
+> **GDS Technology fork.** This is GDSTechnology/blackpoint-mcp, our own copy of
+> [WYRE-AI/blackpoint-mcp](https://github.com/WYRE-AI/blackpoint-mcp) (Apache-2.0), based on
+> upstream v1.2.1 (the version kvm1 ran) plus upstream's later security fixes. How it differs
+> from upstream is in [CHANGELOG.GDS.md](CHANGELOG.GDS.md). In short:
+>
+> - **No private registry.** The CompassOne client is vendored as the workspace package
+>   [`packages/node-blackpoint`](packages/node-blackpoint) (from WYRE-AI/node-blackpoint v1.1.0,
+>   Apache-2.0), so `npm ci` and `docker build` need only the public npm registry.
+> - **S2S is conditional.** With `CONDUIT_S2S_SECRET` set, behaviour is exactly upstream's: every
+>   `/mcp` request needs a valid `X-Gateway-S2S` header. With it unset, HTTP starts anyway WITHOUT
+>   S2S and logs one warning (upstream refused to start unless `MCP_ALLOW_INSECURE_DEV=1`). kvm1
+>   keeps the secret set, because Nexus signs its requests.
+> - **Image:** `ghcr.io/gdstechnology/blackpoint-mcp`, built with `scripts/build-image.sh`.
+
 ## Features
 
 This MCP server provides access to CompassOne's security capabilities through a decision-tree navigation interface:
@@ -54,8 +69,8 @@ npm install blackpoint-mcp
 | `MCP_TRANSPORT` | Transport mode: `stdio` or `http` | No (default: stdio) |
 | `MCP_HTTP_PORT` | HTTP port for gateway mode | No (default: 8080) |
 | `MCP_HTTP_HOST` | HTTP bind address. Unset binds to `127.0.0.1`. The container image sets `0.0.0.0`. | No (default: `127.0.0.1`) |
-| `CONDUIT_S2S_SECRET` | Service-to-service secret for HTTP. `/mcp` requires a valid `X-Gateway-S2S` header. The HTTP server exits non-zero when this is empty. | Yes for HTTP |
-| `MCP_ALLOW_INSECURE_DEV` | Set to `1` to start HTTP without `CONDUIT_S2S_SECRET`. Logs a warning and skips S2S checks. Local development only. | No |
+| `CONDUIT_S2S_SECRET` | Service-to-service secret for HTTP. When set, `/mcp` requires a valid `X-Gateway-S2S` header. When empty, HTTP starts without S2S and logs a warning (GDS fork). | Recommended for HTTP |
+| `MCP_ALLOW_INSECURE_DEV` | Accepted for compatibility; no longer needed (GDS fork: HTTP starts without `CONDUIT_S2S_SECRET` anyway). | No |
 | `AUTH_MODE` | Set to `gateway` for header-based auth | No |
 | `LOG_LEVEL` | Logging level: debug, info, warn, error | No (default: info) |
 
@@ -68,7 +83,7 @@ When `AUTH_MODE=gateway`, the server reads credentials from HTTP headers and doe
 
 This enables per-request authentication for multi-tenant gateways.
 
-HTTP also requires `CONDUIT_S2S_SECRET`. Every `/mcp` request must carry a valid `X-Gateway-S2S` header for that secret. A missing or invalid header is HTTP 401, before vendor credentials are read. If `CONDUIT_S2S_SECRET` is empty, the process logs an error and exits non-zero instead of serving `/mcp`. `MCP_ALLOW_INSECURE_DEV=1` starts anyway and logs a warning; do not use it outside local development. The secret is never written to logs.
+With `CONDUIT_S2S_SECRET` set, every `/mcp` request must carry a valid `X-Gateway-S2S: t=<unix>,v1=<hex>` header (HMAC-SHA256 of `t=<unix>` with the secret, at most 300 s old). A missing or invalid header is HTTP 401, before vendor credentials are read. If `CONDUIT_S2S_SECRET` is empty, the GDS fork starts without S2S and logs one `WARNING` line; then set `AUTH_MODE=env` (or send the credential headers) and keep the port bound to `127.0.0.1`. The secret is never written to logs.
 
 `GET /`, `GET /health`, and `GET /healthz` stay unauthenticated liveness checks and do not read credentials. The stdio transport does not use the S2S secret.
 
@@ -97,11 +112,11 @@ export CONDUIT_S2S_SECRET="your-s2s-secret"
 blackpoint-mcp
 ```
 
-Local development without a secret (insecure; logs a warning):
+Without a secret (no S2S; logs a warning; keep it on loopback):
 
 ```bash
 export MCP_TRANSPORT=http
-export MCP_ALLOW_INSECURE_DEV=1
+export AUTH_MODE=env
 
 blackpoint-mcp
 ```
@@ -194,11 +209,11 @@ The underlying SDK implements automatic rate limiting:
 ## Docker
 
 ```bash
-# Build
-docker build -t blackpoint-mcp .
+# Build (no token needed). For a traceable, tagged image use scripts/build-image.sh.
+docker build --platform linux/amd64 -t blackpoint-mcp .
 
-# Run in gateway mode. The image sets MCP_HTTP_HOST=0.0.0.0 and refuses to
-# start until CONDUIT_S2S_SECRET is set. Publish the port on loopback.
+# Run in gateway mode. The image sets MCP_HTTP_HOST=0.0.0.0. Without
+# CONDUIT_S2S_SECRET it starts without S2S and warns. Publish the port on loopback.
 docker run -p 127.0.0.1:8080:8080 \
   -e AUTH_MODE=gateway \
   -e MCP_TRANSPORT=http \
@@ -256,7 +271,7 @@ These use the `elicitConfirmation` pattern to prevent accidental execution.
 
 **Gateway mode not working**:
 - Verify `AUTH_MODE=gateway` is set
-- Verify `CONDUIT_S2S_SECRET` is set (HTTP exits if it is empty, unless `MCP_ALLOW_INSECURE_DEV=1`)
+- Verify `CONDUIT_S2S_SECRET` matches the gateway's (empty means no S2S: a startup `WARNING` says so)
 - Check `X-Gateway-S2S` and `X-Blackpoint-API-Token` are passed
 - Confirm the client can reach the bind address (`127.0.0.1` by default)
 

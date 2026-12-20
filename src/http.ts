@@ -7,9 +7,8 @@ import { normalizeBlackpointBaseUrl } from './utils/base-url.js';
 
 // Conduit service-to-service auth (gateway#377 parity). Non-empty =
 // enforce X-Gateway-S2S on every authenticated route. An empty secret
-// skips the check here so MCP_ALLOW_INSECURE_DEV=1 can still serve local
-// traffic; process startup refuses to listen in that case unless the dev
-// flag is set (src/http-startup.ts). See src/s2s-verify.ts.
+// skips the check (GDS fork: S2S is conditional; startup logs a warning,
+// see src/http-startup.ts). See src/s2s-verify.ts.
 const S2S_SECRET = process.env.CONDUIT_S2S_SECRET || '';
 
 function isUnauthenticatedHealth(req: Request, pathname: string): boolean {

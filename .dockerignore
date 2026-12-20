@@ -1,0 +1,8 @@
+# GDS: keep the build context to source; workspace packages build inside the image
+**/node_modules
+**/dist
+.git
+.env
+.env.*
+coverage
+*.log

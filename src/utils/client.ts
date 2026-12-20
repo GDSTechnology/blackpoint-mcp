@@ -1,4 +1,4 @@
-import { CompassOneClient, type CompassOneConfig } from '@wyre-ai/node-blackpoint';
+import { CompassOneClient, type CompassOneConfig } from '@gdstechnology/node-blackpoint';
 import { normalizeBlackpointBaseUrl } from './base-url.js';
 import { logger } from './logger.js';
 import { getRequestContext } from './request-context.js';

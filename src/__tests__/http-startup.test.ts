@@ -6,8 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   evaluateHttpStartup,
   resolveHttpBindHost,
-  HTTP_S2S_MISSING_ERROR,
-  HTTP_S2S_INSECURE_DEV_WARNING,
+  HTTP_S2S_OFF_WARNING,
 } from '../http-startup.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -29,38 +28,31 @@ function freePort(): Promise<number> {
 }
 
 describe('evaluateHttpStartup', () => {
-  it('refuses when CONDUIT_S2S_SECRET is unset', () => {
-    expect(evaluateHttpStartup({})).toEqual({ allow: false });
-    expect(evaluateHttpStartup({ CONDUIT_S2S_SECRET: '' })).toEqual({ allow: false });
+  // GDS fork: S2S is conditional on CONDUIT_S2S_SECRET; startup never refuses.
+  it('does not enforce S2S when CONDUIT_S2S_SECRET is unset or empty', () => {
+    expect(evaluateHttpStartup({})).toEqual({ enforceS2s: false });
+    expect(evaluateHttpStartup({ CONDUIT_S2S_SECRET: '' })).toEqual({ enforceS2s: false });
   });
 
-  it('refuses when MCP_ALLOW_INSECURE_DEV is anything other than 1', () => {
-    expect(evaluateHttpStartup({ MCP_ALLOW_INSECURE_DEV: 'true' })).toEqual({ allow: false });
-    expect(evaluateHttpStartup({ MCP_ALLOW_INSECURE_DEV: '0' })).toEqual({ allow: false });
+  it('ignores MCP_ALLOW_INSECURE_DEV (accepted, no longer needed)', () => {
+    expect(evaluateHttpStartup({ MCP_ALLOW_INSECURE_DEV: '1' })).toEqual({ enforceS2s: false });
+    expect(evaluateHttpStartup({ MCP_ALLOW_INSECURE_DEV: 'true' })).toEqual({ enforceS2s: false });
   });
 
-  it('allows insecure startup only when MCP_ALLOW_INSECURE_DEV=1 and the secret is empty', () => {
-    expect(evaluateHttpStartup({ MCP_ALLOW_INSECURE_DEV: '1' })).toEqual({
-      allow: true,
-      insecureDev: true,
-    });
-  });
-
-  it('allows a normal startup when the secret is set and does not treat the dev flag as insecure', () => {
+  it('enforces S2S whenever the secret is set, whatever the dev flag says', () => {
+    expect(evaluateHttpStartup({ CONDUIT_S2S_SECRET: CANARY_SECRET })).toEqual({ enforceS2s: true });
     expect(
       evaluateHttpStartup({
         CONDUIT_S2S_SECRET: CANARY_SECRET,
         MCP_ALLOW_INSECURE_DEV: '1',
       })
-    ).toEqual({ allow: true, insecureDev: false });
+    ).toEqual({ enforceS2s: true });
   });
 
-  it('startup messages never include a secret value', () => {
-    expect(HTTP_S2S_MISSING_ERROR).not.toContain(CANARY_SECRET);
-    expect(HTTP_S2S_INSECURE_DEV_WARNING).not.toContain(CANARY_SECRET);
-    expect(HTTP_S2S_MISSING_ERROR).toMatch(/Refusing to start/);
-    expect(HTTP_S2S_INSECURE_DEV_WARNING).toMatch(/WARNING/);
-    expect(HTTP_S2S_INSECURE_DEV_WARNING).toMatch(/MCP_ALLOW_INSECURE_DEV=1/);
+  it('the startup warning never includes a secret value', () => {
+    expect(HTTP_S2S_OFF_WARNING).not.toContain(CANARY_SECRET);
+    expect(HTTP_S2S_OFF_WARNING).toMatch(/^WARNING/);
+    expect(HTTP_S2S_OFF_WARNING).toMatch(/CONDUIT_S2S_SECRET is not set/);
   });
 });
 
@@ -142,39 +134,11 @@ function startProcess(env: Record<string, string>): StartedServer {
 }
 
 describe('HTTP process startup', () => {
-  it('exits non-zero when CONDUIT_S2S_SECRET is unset', async () => {
-    const server = startProcess({
-      MCP_TRANSPORT: 'http',
-      MCP_HTTP_PORT: '0',
-    });
-    const result = await Promise.race([
-      server.exit,
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error(`still running: ${server.output()}`)), 15000)
-      ),
-    ]);
-    expect(result.code).not.toBe(0);
-    expect(server.output()).toContain(HTTP_S2S_MISSING_ERROR);
-    expect(server.output()).not.toContain(HTTP_S2S_INSECURE_DEV_WARNING);
-  }, 20000);
-
-  it('exits non-zero when MCP_ALLOW_INSECURE_DEV is not exactly 1', async () => {
-    const server = startProcess({
-      MCP_TRANSPORT: 'http',
-      MCP_HTTP_PORT: '0',
-      MCP_ALLOW_INSECURE_DEV: 'true',
-    });
-    const result = await server.exit;
-    expect(result.code).not.toBe(0);
-    expect(server.output()).toContain(HTTP_S2S_MISSING_ERROR);
-  }, 20000);
-
-  it('starts with a loud warning when MCP_ALLOW_INSECURE_DEV=1 and the secret is empty', async () => {
+  it('starts with a loud warning and serves /health when the secret is unset', async () => {
     const port = await freePort();
     const server = startProcess({
       MCP_TRANSPORT: 'http',
       MCP_HTTP_PORT: String(port),
-      MCP_ALLOW_INSECURE_DEV: '1',
       // error hides logger.info, so the warning must not go through logger.warn.
       LOG_LEVEL: 'error',
     });
@@ -199,8 +163,7 @@ describe('HTTP process startup', () => {
       expect(health.status).toBe(200);
       expect(await health.json()).toEqual({ status: 'ok' });
       const output = server.output();
-      expect(output).toContain(HTTP_S2S_INSECURE_DEV_WARNING);
-      expect(output).not.toContain(HTTP_S2S_MISSING_ERROR);
+      expect(output).toContain(HTTP_S2S_OFF_WARNING);
       expect(server.child.exitCode).toBeNull();
     } finally {
       await server.stop();
@@ -217,8 +180,7 @@ describe('HTTP process startup', () => {
       await server.waitFor(/listening on HTTP/);
       const output = server.output();
       expect(output).not.toContain(CANARY_SECRET);
-      expect(output).not.toContain(HTTP_S2S_MISSING_ERROR);
-      expect(output).not.toContain(HTTP_S2S_INSECURE_DEV_WARNING);
+      expect(output).not.toContain(HTTP_S2S_OFF_WARNING);
       expect(output).toContain('"host":"127.0.0.1"');
     } finally {
       await server.stop();
@@ -231,7 +193,7 @@ describe('HTTP process startup', () => {
     });
     try {
       await server.waitFor(/stdio/);
-      expect(server.output()).not.toContain(HTTP_S2S_MISSING_ERROR);
+      expect(server.output()).not.toContain(HTTP_S2S_OFF_WARNING);
       expect(server.output()).not.toContain(CANARY_SECRET);
     } finally {
       await server.stop();

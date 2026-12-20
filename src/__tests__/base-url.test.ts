@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BASE_URL } from '@wyre-ai/node-blackpoint';
+import { DEFAULT_BASE_URL } from '@gdstechnology/node-blackpoint';
 import { normalizeBlackpointBaseUrl } from '../utils/base-url.js';
 
 const LIVE = 'https://api.blackpointcyber.com/v1';

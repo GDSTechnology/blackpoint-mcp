@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { AuthenticationError, NotFoundError } from '@wyre-ai/node-blackpoint';
+import { AuthenticationError, NotFoundError } from '@gdstechnology/node-blackpoint';
 
 const { getClient } = vi.hoisted(() => ({ getClient: vi.fn() }));
 vi.mock('../utils/client.js', () => ({ getClient }));

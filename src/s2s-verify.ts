@@ -14,9 +14,8 @@
  * here. This function doesn't need to know that; it just checks whatever
  * secret it's handed.
  *
- * Empty secret => always returns false. HTTP startup refuses to listen
- * when CONDUIT_S2S_SECRET is empty unless MCP_ALLOW_INSECURE_DEV=1
- * (src/http-startup.ts). The request handler skips this check only on that
+ * Empty secret => always returns false. With CONDUIT_S2S_SECRET empty the
+ * GDS fork starts without S2S and logs a warning (src/http-startup.ts). The request handler skips this check only on that
  * empty-secret path — see the enforcement check in http.ts. NOTE for this repo
  * specifically: this container reads headers from a Fetch API `Request`
  * object (via `request.headers.get(...)`, returning `string | null`), not

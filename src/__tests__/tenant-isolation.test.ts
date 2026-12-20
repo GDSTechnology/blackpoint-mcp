@@ -7,9 +7,9 @@ const { constructions } = vi.hoisted(() => ({
   constructions: [] as Array<{ apiToken: string; baseUrl?: string }>,
 }));
 
-vi.mock('@wyre-ai/node-blackpoint', async () => {
-  const actual = await vi.importActual<typeof import('@wyre-ai/node-blackpoint')>(
-    '@wyre-ai/node-blackpoint'
+vi.mock('@gdstechnology/node-blackpoint', async () => {
+  const actual = await vi.importActual<typeof import('@gdstechnology/node-blackpoint')>(
+    '@gdstechnology/node-blackpoint'
   );
   return {
     ...actual,

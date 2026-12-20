@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ServiceError } from '@wyre-ai/node-blackpoint';
+import { ServiceError } from '@gdstechnology/node-blackpoint';
 import { toolFailureText } from '../utils/service-error.js';
 
 describe('toolFailureText', () => {

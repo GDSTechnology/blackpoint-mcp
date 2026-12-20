@@ -1,5 +1,5 @@
 {
-  "name": "@wyre-ai/blackpoint-mcp",
+  "name": "@gdstechnology/blackpoint-mcp",
   "version": "1.1.10",
   "description": "MCP server for Blackpoint Cyber CompassOne - MDR security platform",
   "type": "module",
@@ -7,17 +7,22 @@
   "files": [
     "dist"
   ],
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "build": "tsup",
+    "build": "npm run build:packages && tsup",
     "dev": "tsx src/index.ts",
-    "test": "vitest run",
+    "test": "npm run build:packages && vitest run && npm test --workspaces --if-present",
     "test:watch": "vitest",
-    "lint": "tsc --noEmit",
-    "clean": "rm -rf dist"
+    "lint": "npm run build:packages && tsc --noEmit && npm run lint --workspaces --if-present",
+    "clean": "rm -rf dist",
+    "build:packages": "npm run build --workspaces --if-present"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.0",
-    "@wyre-ai/node-blackpoint": "^1.1.0"
+    "@gdstechnology/node-blackpoint": "^1.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.0"
   },
   "devDependencies": {
     "@semantic-release/changelog": "^7.0.0",
@@ -35,13 +40,13 @@
     "node": ">=22.0.0"
   },
   "license": "Apache-2.0",
-  "homepage": "https://github.com/WYRE-AI/blackpoint-mcp#readme",
+  "homepage": "https://github.com/GDSTechnology/blackpoint-mcp#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/WYRE-AI/blackpoint-mcp.git"
+    "url": "https://github.com/GDSTechnology/blackpoint-mcp.git"
   },
   "bugs": {
-    "url": "https://github.com/WYRE-AI/blackpoint-mcp/issues"
+    "url": "https://github.com/GDSTechnology/blackpoint-mcp/issues"
   },
   "keywords": [
     "blackpoint",
@@ -51,5 +56,8 @@
     "mcp",
     "model-context-protocol"
   ],
-  "author": "WYRE Technology"
+  "author": "WYRE Technology",
+  "overrides": {
+    "tar@^7.0.0": "^7.5.24"
+  }
 }
